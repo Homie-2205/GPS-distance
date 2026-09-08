@@ -1,0 +1,19 @@
+name: Run Hello World Script
+
+# Triggers the workflow every time you push code to the repository
+on: [push]
+
+jobs:
+  run-script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Execute Python script
+        run: python hola.py
