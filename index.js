@@ -1,4 +1,8 @@
-// Initialize the map on the 'map' div
+
+
+
+
+
 const map = L.map('map').setView([51.505, -0.09], 13);
 
 // Fetch layer settings dynamically from the Node.js backend
