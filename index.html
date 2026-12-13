@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Leaflet Map Application</title>
     <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
     <style>
         body {
@@ -25,47 +27,53 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="index.js"></script>
       <script>
-        // Start coordinates (e.g., London or change to your preferred start)
-        let currentLat = 51.505;
-        let currentLng = -0.09;
-        let map, marker;
+    // Start coordinates
+    let currentLat = 51.505;
+    let currentLng = -0.09;
+    let map, marker;
 
-        // Fetch configuration from your Express backend
-        fetch('/api/map-config')
-            .then(response => response.json())
-            .then(config => {
-                // Initialize the map layout
-                map = L.map('map').setView([currentLat, currentLng], 13);
+    // Fetch configuration from your Express backend
+    fetch('/api/map-config')
+        .then(response => response.json())
+        .then(config => {
+            // Initialize the map layout
+            map = L.map('map').setView([currentLat, currentLng], 13);
 
-                // Add the tile layer using backend properties
-                L.tileLayer(config.urlTemplate, config.options).addTo(map);
+            // ====================================================================
+            // PLACE THE FIX HERE (Right after map initialization)
+            // ====================================================================
+            delete L.Icon.Default.prototype._getIconUrl;
 
-                // 3. Create the initial marker (pin)
-                marker = L.marker([currentLat, currentLng]).addTo(map);
-
-                // 4. Start the movement interval (4000ms = 4 seconds)
-                setInterval(updatePinLocation, 4000);
+            L.Icon.Default.mergeOptions({
+                iconRetinaUrl: 'https://unpkg.com',
+                iconUrl: 'https://unpkg.com',
+                shadowUrl: 'https://unpkg.com',
             });
+            // ====================================================================
 
-        // Function that updates the pin position
-        function updatePinLocation() {
-            // OPTION A: Simulate movement by adding minor random offsets
-            currentLat += (Math.random() - 0.5) * 0.002;
-            currentLng += (Math.random() - 0.5) * 0.002;
+            // Add the tile layer using backend properties
+            L.tileLayer(config.urlTemplate, config.options).addTo(map);
 
-            // OPTION B: Replace the lines above with a real fetch request if you have live GPS data:
-            // fetch('/api/live-gps').then(res => res.json()).then(data => { ... })
+            // Create the initial marker (pin)
+            marker = L.marker([currentLat, currentLng]).addTo(map);
 
-            // Move the pin to the new coordinates seamlessly
-            if (marker) {
-                marker.setLatLng([currentLat, currentLng]);
-                
-                // Optional: Smoothly pan the map view to follow the moving pin
-                map.panTo([currentLat, currentLng]);
-            }
-            console.log(`Pin moved to: ${currentLat}, ${currentLng}`);
+            // Start the movement interval (4000ms = 4 seconds)
+            setInterval(updatePinLocation, 4000);
+        });
+
+    // Function that updates the pin position
+    function updatePinLocation() {
+        currentLat += (Math.random() - 0.5) * 0.002;
+        currentLng += (Math.random() - 0.5) * 0.002;
+
+        if (marker) {
+            marker.setLatLng([currentLat, currentLng]);
+            map.panTo([currentLat, currentLng]);
         }
-    </script>
+        console.log(`Pin moved to: ${currentLat}, ${currentLng}`);
+    }
+</script>
+
 
 </body>
 </html>
