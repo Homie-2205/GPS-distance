@@ -24,5 +24,48 @@
     <!-- Leaflet JS JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="index.js"></script>
+      <script>
+        // Start coordinates (e.g., London or change to your preferred start)
+        let currentLat = 51.505;
+        let currentLng = -0.09;
+        let map, marker;
+
+        // Fetch configuration from your Express backend
+        fetch('/api/map-config')
+            .then(response => response.json())
+            .then(config => {
+                // Initialize the map layout
+                map = L.map('map').setView([currentLat, currentLng], 13);
+
+                // Add the tile layer using backend properties
+                L.tileLayer(config.urlTemplate, config.options).addTo(map);
+
+                // 3. Create the initial marker (pin)
+                marker = L.marker([currentLat, currentLng]).addTo(map);
+
+                // 4. Start the movement interval (4000ms = 4 seconds)
+                setInterval(updatePinLocation, 4000);
+            });
+
+        // Function that updates the pin position
+        function updatePinLocation() {
+            // OPTION A: Simulate movement by adding minor random offsets
+            currentLat += (Math.random() - 0.5) * 0.002;
+            currentLng += (Math.random() - 0.5) * 0.002;
+
+            // OPTION B: Replace the lines above with a real fetch request if you have live GPS data:
+            // fetch('/api/live-gps').then(res => res.json()).then(data => { ... })
+
+            // Move the pin to the new coordinates seamlessly
+            if (marker) {
+                marker.setLatLng([currentLat, currentLng]);
+                
+                // Optional: Smoothly pan the map view to follow the moving pin
+                map.panTo([currentLat, currentLng]);
+            }
+            console.log(`Pin moved to: ${currentLat}, ${currentLng}`);
+        }
+    </script>
+
 </body>
 </html>
