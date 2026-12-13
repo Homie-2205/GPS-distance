@@ -30,7 +30,12 @@
 <script>
 	
 	// Initialize the map on the 'map' div
-const map = L.map('map').setView([51.505, -0.09], 13);
+const map = L.map('map').setView([51.504, -0.159], 13);
+
+
+	new Marker([51.504, -0.159]).addTo(map)
+    .bindPopup('A pretty CSS popup.<br>Easily customizable.')
+    .openPopup();
 
 // Fetch layer settings dynamically from the Node.js backend
 fetch('http://localhost:3000/api/map-config')
