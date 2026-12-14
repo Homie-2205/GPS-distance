@@ -77,6 +77,21 @@ function initializeGeolocation() {
                 const lng = position.coords.longitude;
                 const accuracy = position.coords.accuracy;
 
+ // 1. Center the map view on the GPS coordinates
+                
+                setInterval(() => {
+    if (currentPosition) {
+        marker.setPosition(currentPosition);
+        map.panTo(currentPosition);
+
+        console.log(currentPosition);
+    }
+}, 3000);
+
+
+
+
+                
                 // 1. Center the map view on the GPS coordinates
                 map.setView([lat, lng], 16);
 
