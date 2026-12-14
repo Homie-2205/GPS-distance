@@ -80,11 +80,11 @@ function initializeGeolocation() {
  // 1. Center the map view on the GPS coordinates
                 
                 setInterval(() => {
-    if (currentPosition) {
-        marker.setPosition(currentPosition);
-        map.panTo(currentPosition);
+    if (CurrentPosition) {
+        marker.setPosition(CurrentPosition);
+        map.panTo(CurrentPosition);
 
-        console.log(currentPosition);
+        console.log(CurrentPosition);
     }
 }, 3000);
 
