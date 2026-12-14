@@ -28,88 +28,48 @@
  
 
 
-    <script>
+          
+              
+             
 
-// Keep track of the user's active marker globally so we can move it
-let userMarker = null;
+
+        <script>
+
+
+
+
+
+
+const map = L.map('map').setView([51.505, -0.09], 13);
 
 // Fetch layer settings dynamically from the Node.js backend
 fetch('http://localhost:3000/api/map-config')
     .then(response => {
-        if (!response.ok) throw new Error('Network response was not ok');
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
         return response.json();
     })
     .then(config => {
+        // Create tile layer using background details supplied by server
         L.tileLayer(config.urlTemplate, {
             maxZoom: config.options.maxZoom,
             attribution: config.options.attribution
         }).addTo(map);
         
         console.log('Map configuration loaded successfully from backend.');
-        trackUserRealTime(); // Call the real-time tracking function
     })
     .catch(error => {
         console.error('Error fetching map configuration:', error);
+        // Fallback tile layer if backend is unreachable
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
-
-        trackUserRealTime(); // Call the fallback tracking function
     });
 
-// REAL-TIME GEOLOCATION TRACKING (Updates every 3 seconds)
-function trackUserRealTime() {
-    if (!navigator.geolocation) {
-        console.log("Geolocation is not supported by your browser");
-        return;
-    }
-
-    // Options for high accuracy and fresh data
-    const geoOptions = {
-        enableHighAccuracy: true,
-        timeout: 2500, // Timeout slightly under 3 seconds to keep cycle fluid
-        maximumAge: 0   // Force device to retrieve a new reading instead of using cached data
-    };
-
-    // Use setInterval to strictly execute the coordinate lookup loop every 3000ms (3 seconds)
-    setInterval(() => {
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                const lat = position.coords.latitude;
-                const lng = position.coords.longitude;
-                const accuracy = position.coords.accuracy;
-
-                console.log(`Updating coordinates: Lat ${lat}, Lng ${lng} at ${new Date().toLocaleTimeString()}`);
-
-                if (userMarker === null) {
-                    // Create the marker on the first successful location update
-                    userMarker = L.marker([lat, lng]).addTo(map);
-                    userMarker.bindPopup(`<b>Ubicación en tiempo real</b><br>Accuracy: within ${Math.round(accuracy)} meters.`).openPopup();
-                    map.setView([lat, lng], 16); // Center map initially
-                } else {
-                    // Smoothly update the existing marker's position instead of creating a duplicate
-                    userMarker.setLatLng([lat, lng]);
-                    
-                    // Optional: Update the popup content with new precision metrics dynamically
-                    userMarker.getPopup().setContent(`<b>Ubicación en tiempo real</b><br>Updated: ${new Date().toLocaleTimeString()}<br>Accuracy: ${Math.round(accuracy)}m`);
-                    
-                    // Optional: Pan the map smoothly to track the movement automatically
-                    map.panTo([lat, lng]); 
-                }
-            },
-            (error) => {
-                console.error(`Geolocation collection error (${error.code}): ${error.message}`);
-            },
-            geoOptions
-        );
-    }, 3000); // 3000 milliseconds = 3 seconds
-}
-
-
-
-        
-    </script>
+            
+        </script>
 
 
 
