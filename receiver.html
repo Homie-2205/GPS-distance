@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live GPS Receiver - Cellphone B</title>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <style>
+    html, body, #map { height: 100%; margin: 0; padding: 0; font-family: sans-serif; }
+    #info-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(15, 41, 30, 0.92);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <div id="info-bar">Waiting for Cellphone A location...</div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com"></script>
+  <script>
+    const infoBar = document.getElementById('info-bar');
+    let map;
+    let markerCircle = null;
+    let firstFix = true;
+
+    async function initMap() {
+      const configRes = await fetch('/api/map-config');
+      const config = await configRes.json();
+
+      // Default view centered on Palmira
+      map = L.map('map').setView([3.5394, -76.3036], 15);
+      L.tileLayer(config.tileUrl, { attribution: config.attribution }).addTo(map);
+
+      fetchLocation();
+      setInterval(fetchLocation, 3000);
+    }
+
+    async function fetchLocation() {
+      try {
+        const res = await fetch('/api/location');
+        const data = await res.json();
+
+        if (data.lat !== null && data.lng !== null) {
+          const latLng = [data.lat, data.lng];
+
+          if (!markerCircle) {
+            markerCircle = L.circle(latLng, {
+              color: '#10b981',
+              fillColor: '#10b981',
+              fillOpacity: 0.35,
+              radius: data.accuracy || 20
+            }).addTo(map);
+          } else {
+            markerCircle.setLatLng(latLng);
+            markerCircle.setRadius(data.accuracy || 20);
+          }
+
+          if (firstFix) {
+            map.setView(latLng, 16);
+            firstFix = false;
+          }
+
+          const timeStr = new Date(data.updatedAt).toLocaleTimeString();
+          infoBar.textContent = `📍 Live Location Updated: ${timeStr}`;
+        }
+      } catch (err) {
+        infoBar.textContent = '⚠️ Reconnecting to server...';
+      }
+    }
+
+    initMap();
+  </script>
+</body>
+</html>
