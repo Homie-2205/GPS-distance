@@ -1,84 +1,135 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live GPS Receiver - Cellphone B</title>
+  <title>Monitor GPS - Ubicación A en Vivo</title>
   <link rel="stylesheet" href="https://unpkg.com" />
   <style>
-    html, body, #map { height: 100%; margin: 0; padding: 0; font-family: sans-serif; }
-    #info-bar {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1000;
-      background: rgba(15, 41, 30, 0.92);
-      color: white;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-size: 0.9rem;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; }
+    header {
+      padding: 12px 18px;
+      background: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      font-size: 14px;
     }
+    .status { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+    .dot { height: 10px; width: 10px; border-radius: 50%; background: #f59e0b; }
+    .dot.online { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .dot.error { background: #ef4444; }
+    #coords { font-family: monospace; color: #94a3b8; font-size: 13px; }
+    #map { height: calc(100vh - 48px); width: 100%; }
   </style>
 </head>
 <body>
-  <div id="info-bar">Waiting for Cellphone A location...</div>
+
+  <header>
+    <div class="status">
+      <span id="dot" class="dot"></span>
+      <span id="estado">Conectando con https://gps-distance.onrender.com ...</span>
+    </div>
+    <span id="coords">Lat: -- | Lng: --</span>
+  </header>
+
   <div id="map"></div>
 
   <script src="https://unpkg.com"></script>
   <script>
-    const infoBar = document.getElementById('info-bar');
-    let map;
-    let markerCircle = null;
-    let firstFix = true;
+    // URL completa de tu servidor en Render
+    const RENDER_URL = 'https://gps-distance.onrender.com';
 
-    async function initMap() {
-      const configRes = await fetch('/api/map-config');
-      const config = await configRes.json();
+    // Rutas comunes que tu backend podría estar usando para entregar la ubicación A
+    const POSIBLES_RUTAS = [
+      '/api/location',
+      '/api/ubicacion',
+      '/api/ubicacion-a',
+      '/api/gps',
+      '/location',
+      '/ubicacion'
+    ];
 
-      // Default view centered on Palmira
-      map = L.map('map').setView([3.5394, -76.3036], 15);
-      L.tileLayer(config.tileUrl, { attribution: config.attribution }).addTo(map);
+    let rutaActiva = null;
+    let marcadorA = null;
+    let circuloPrecision = null;
+    let centradoInicial = false;
 
-      fetchLocation();
-      setInterval(fetchLocation, 3000);
-    }
+    const map = L.map('map').setView([3.5394, -76.3036], 15);
 
-    async function fetchLocation() {
-      try {
-        const res = await fetch('/api/location');
-        const data = await res.json();
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
 
-        if (data.lat !== null && data.lng !== null) {
-          const latLng = [data.lat, data.lng];
+    const dotEl = document.getElementById('dot');
+    const estadoEl = document.getElementById('estado');
+    const coordsEl = document.getElementById('coords');
 
-          if (!markerCircle) {
-            markerCircle = L.circle(latLng, {
-              color: '#10b981',
-              fillColor: '#10b981',
-              fillOpacity: 0.35,
-              radius: data.accuracy || 20
-            }).addTo(map);
-          } else {
-            markerCircle.setLatLng(latLng);
-            markerCircle.setRadius(data.accuracy || 20);
+    // Detecta automáticamente cuál endpoint está activo en tu server.js
+    async function consultarServidor() {
+      const rutasAProbar = rutaActiva ? [rutaActiva] : POSIBLES_RUTAS;
+
+      for (const ruta of rutasAProbar) {
+        try {
+          const res = await fetch(RENDER_URL + ruta);
+          if (!res.ok) continue;
+
+          const data = await res.json();
+          const lat = parseFloat(data.lat ?? data.latitude);
+          const lng = parseFloat(data.lng ?? data.longitude ?? data.lon);
+
+          if (!isNaN(lat) && !isNaN(lng)) {
+            rutaActiva = ruta;
+            actualizarMapa(lat, lng, data.accuracy);
+            return;
           }
-
-          if (firstFix) {
-            map.setView(latLng, 16);
-            firstFix = false;
-          }
-
-          const timeStr = new Date(data.updatedAt).toLocaleTimeString();
-          infoBar.textContent = `📍 Live Location Updated: ${timeStr}`;
+        } catch (e) {
+          // Si falla una ruta, prueba la siguiente
         }
-      } catch (err) {
-        infoBar.textContent = '⚠️ Reconnecting to server...';
       }
+
+      dotEl.className = 'dot error';
+      estadoEl.textContent = 'Esperando datos GPS desde Ubicación A...';
     }
 
-    initMap();
+    function actualizarMapa(lat, lng, accuracy) {
+      const posicion = [lat, lng];
+
+      if (!marcadorA) {
+        marcadorA = L.marker(posicion).addTo(map)
+          .bindPopup('<b>Ubicación A (Cristian)</b><br>Señal en tiempo real')
+          .openPopup();
+
+        circuloPrecision = L.circle(posicion, {
+          radius: accuracy || 20,
+          color: '#10b981',
+          fillColor: '#10b981',
+          fillOpacity: 0.15
+        }).addTo(map);
+      } else {
+        marcadorA.setLatLng(posicion);
+        circuloPrecision.setLatLng(posicion);
+        if (accuracy) circuloPrecision.setRadius(accuracy);
+      }
+
+      if (!centradoInicial) {
+        map.setView(posicion, 16);
+        centradoInicial = true;
+      } else {
+        map.panTo(posicion);
+      }
+
+      dotEl.className = 'dot online';
+      estadoEl.textContent = `Conectado en vivo (${new Date().toLocaleTimeString()})`;
+      coordsEl.textContent = `Lat: ${lat.toFixed(5)} | Lng: ${lng.toFixed(5)}`;
+    }
+
+    // Consultar cada 3 segundos
+    consultarServidor();
+    setInterval(consultarServidor, 3000);
   </script>
 </body>
 </html>
