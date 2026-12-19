@@ -9,17 +9,17 @@ const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
 
-// Serve static files from the 'repartidor' directory (CSS, JS, images, etc.)
-app.use(express.static(path.join(__dirname, 'repartidor')));
+// Serve static files from the root directory
+app.use(express.static(__dirname));
 
-// Serve index.html from the 'repartidor' directory
+// Serve index.html from the root directory
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'repartidor', 'index.html'));
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Serve receiver.html from the 'repartidor' directory
+// Serve receiver.html from the root directory
 app.get('/receiver.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'repartidor', 'receiver.html'));
+    res.sendFile(path.join(__dirname, 'receiver.html'));
 });
 
 // API route for OpenStreetMap config
