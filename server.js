@@ -7,16 +7,22 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// Render asigna automáticamente el puerto mediante process.env.PORT
 const PORT = process.env.PORT || 3000;
 
-// Sirve los archivos estáticos (index.html y receiver.html) desde la carpeta "public"
-app.use(express.static(path.join(__dirname, 'public')));
+// Serve index.html from the root directory
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
 
-// Ruta API que entrega la configuración de OpenStreetMap para Leaflet
+// Serve receiver.html from the root directory
+app.get('/receiver.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'receiver.html'));
+});
+
+// API route for OpenStreetMap config
 app.get('/api/map-config', (req, res) => {
     res.json({
-        urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png',
+        urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         options: {
             maxZoom: 19,
             attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
@@ -24,19 +30,15 @@ app.get('/api/map-config', (req, res) => {
     });
 });
 
-// Guarda en memoria la última ubicación enviada por el Dispositivo A (Host)
 let latestLocation = null;
 
-// Manejo de conexiones en tiempo real con Socket.IO
 io.on('connection', (socket) => {
     console.log('Dispositivo conectado:', socket.id);
 
-    // Si ya existe una ubicación reciente, se la envía de inmediato al Dispositivo B al conectarse
     if (latestLocation) {
         socket.emit('receive-location', latestLocation);
     }
 
-    // Escucha las actualizaciones cada 3 segundos del Dispositivo A y las reenvía a receiver.html
     socket.on('send-location', (data) => {
         latestLocation = data;
         socket.broadcast.emit('receive-location', data);
