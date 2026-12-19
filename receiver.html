@@ -752,12 +752,7 @@ fetch('http://localhost:3000/api/map-config')
     })
 
 
-     const socket = io(); // Se conecta al mismo servidor
-
-  // Escucha los datos reenviados por el servidor
-  socket.on('recibir_ubicacion', (datos) => {
-    console.log('Ubicación recibida:', datos.lat, datos.lng);
-  });  
+   
     .then(config => {
         // Create tile layer using background details supplied by server
         L.tileLayer(config.urlTemplate, {
