@@ -387,10 +387,24 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
  
 
+<!-- Load Socket.IO client automatically provided by your Node server -->
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
 
-          <script src="/socket.io/socket.io.js"></script>
-              
-             
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        // Must match socket.on('send-location') in your server
+        socket.emit('send-location', { latitude, longitude });
+      },
+      (error) => console.error('GPS error:', error),
+      { enableHighAccuracy: true }
+    );
+  }
+</script>
+
 
 
       
