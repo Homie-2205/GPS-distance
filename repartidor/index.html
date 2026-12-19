@@ -1,1 +1,596 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jaguar Green Store</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+     <style>
+        /* ==========================================================================
+           ESTILOS GENERALES Y DEL MAPA
+           ========================================================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        .hero-header {
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            height: 60vh;
+            border-bottom: 1px solid #ddd;
+            margin: 0;
+            padding: 0;
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* ==========================================================================
+           NAVEGACIÓN Y CONTENEDORES
+           ========================================================================== */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 40px;
+            background-color: transparent;
+            transition: background-color 0.4s ease, box-shadow 0.4s ease;
+            z-index: 1000;
+        }
+        
+        nav.scrolled {
+            background-color: #ffd480;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        @media (max-width: 450px) {
+            .nav-links {
+                display: none;
+            }
+        }
+
+        .nav-links li {
+            margin-right: 1.5rem;
+        }
+
+        .nav-links a {
+            color: #fff;
+            text-decoration: none;
+            transition: color 0.3s;
+            margin-right: 1.5rem;
+        }
+
+        .nav-links a:hover {
+            color: #00adb5;
+        }
+
+        .lang-link {
+            color: #334155;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.3rem 0.6rem;
+            border-radius: 0.375rem;
+            transition: all 0.2s ease;
+        }
+
+        .lang-list {
+            display: flex;
+            list-style: none;
+            margin: 0 0 0 3rem;
+            padding: 0;
+            gap: 1rem;
+        }
+
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .container-section {
+            padding-top: 40px;
+            padding-bottom: 40px;
+        }
+
+        .container-section:not(:last-child) {
+            border-top: 1px solid #ffd24d;
+        }
+
+        /* ==========================================================================
+           TIPOGRAFÍA Y GALERÍA
+           ========================================================================== */
+        .content-text h2 {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 0.5rem;
+            font-family: Georgia, Serif;
+            letter-spacing: 5px;
+            font-weight: 180;
+        }
+
+        .content-text h3 {
+            font-size: 1.3rem;
+            color: #666;
+            margin-bottom: 1rem;
+            font-family: Georgia, Serif;
+            font-weight: 160;
+        }
+
+        .content-text p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #444;
+            font-family: Georgia, Serif;
+        }
+
+        .photo-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .photo-gallery img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* ==========================================================================
+           MARCO GEOMÉTRICO DORADO
+           ========================================================================== */
+        .outer-geometric-frame {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            padding: 9px;
+            border: 3px double #d4af37;
+            outline: 1px solid #f3e5ab;
+            outline-offset: -8px;
+            box-shadow: 
+                inset 0 0 15px rgba(212, 175, 55, 0.3),
+                0 0 20px rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .mid-geometric-lines {
+            width: 100%;
+            height: 100%;
+            padding: 19px;
+            border: 1px solid #aa7c11;
+            box-shadow: 
+                inset 0 0 0 2px #d4af37,
+                inset 0 0 0 6px #ffffff,
+                inset 0 0 0 8px #f3e5ab,
+                inset 0 0 0 10px #aa7c11;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .inner-sharp-border {
+            width: 100%;
+            height: 100%;
+            border: 4px double #d4af37;
+            box-shadow: 0 0 0 4px #ffffff;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #ffffff;
+        }
+
+        .inner-sharp-border img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* ==========================================================================
+           FORMULARIO Y BOTONES
+           ========================================================================== */
+        .contact-section {
+            width: 100%;
+            max-width: 1200px;
+            padding: 40px 20px;
+            margin: 0 auto;
+        }
+
+        .contact-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 50px;
+            flex-wrap: wrap;
+        }
+
+        .contact-text, .contact-textm {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .contact-text h1, .contact-textm h1 {
+            font-size: 3.5rem;
+            font-weight: 500;
+            line-height: 1.2;
+            color: #333;
+        }
+
+        .contact-text .highlight {
+            position: relative;
+            display: inline-block;
+        }
+
+        .contact-form {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .inputs-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 25px 30px;
+            font-size: 1.1rem;
+            border: 2px solid #ffd700;
+            border-radius: 25px;
+            background-color: #fcf9f5;
+            color: #333333;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        @media (min-width: 768px) {
+            .input-group input {
+                width: 600px;
+                max-width: 100%;
+            }
+        }
+
+        .input-group input:focus {
+            border-color: #ffcc00;
+            box-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+            background-color: #ffffff;
+        }
+
+        .custom-button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            text-align: center;
+            color: #1a1100;
+            background-color: #ffd480;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .custom-button:hover {
+            background-color: #005ce6;
+            color: #fff;
+        }
+
+        .custom-button:active {
+            transform: scale(0.98);
+        }
+
+        /* ==========================================================================
+           FOOTER Y RESPONSIVE
+           ========================================================================== */
+        .site-footer {
+            width: 100%;
+            background-color: #ffd480;
+            color: #fff;
+            text-align: center;
+            padding: 1.5rem;
+            margin-top: 3rem;
+        }
+
+        .site-footer p {
+            margin: 0;
+        }
+
+        @media screen and (max-width: 768px) {
+            body {
+                width: 100%;
+                min-height: 100vh;
+                overflow-x: hidden;
+            }
+
+            .container {
+                width: 100%;
+                padding: 15px;
+            }
+
+            button {
+                width: 100%;
+                min-height: 48px;
+                font-size: 16px;
+                border-radius: 12px;
+            }
+
+            input, select, textarea {
+                width: 100%;
+                font-size: 16px;
+            }
+
+            img {
+                max-width: 100%;
+                height: auto;
+            }
+        }
+    </style>
+
+
+
+
+    
+</head>
+<body>
+
+
+
+      <header class="hero-header">
+      
+           <div id="map"></div>
+    
+
+       
+    </header>
+   
+
+    <!-- Leaflet JS JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+ 
+
+
+          <script src="/socket.io/socket.io.js"></script>
+              
+             
+
+
+      
+
+   
+
+              
+         
+     
+      <script>
+// 1. Inicializar conexión con Socket.IO
+const socket = io();
+
+// 2. Inicializar el mapa Leaflet
+const map = L.map('map').setView([51.505, -0.09], 13);
+
+// Cargar configuración del mapa desde el backend
+fetch('http://localhost:3000/api/map-config')
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(config => {
+        L.tileLayer(config.urlTemplate, {
+            maxZoom: config.options.maxZoom,
+            attribution: config.options.attribution
+        }).addTo(map);
+        
+        console.log('Map configuration loaded successfully from backend.');
+        initializeGeolocation();
+    })
+    .catch(error => {
+        console.error('Error fetching map configuration:', error);
+        // Capa de respaldo (OpenStreetMap) si falla el backend
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        initializeGeolocation();
+    });
+
+// --- Funcionalidad de GPS, Marcador Circular y Envío por Socket.IO ---
+
+let currentMarker = null;
+
+function initializeGeolocation() {
+    if ("geolocation" in navigator) {
+        
+        // Obtener coordenadas GPS en tiempo real
+        const watchId = navigator.geolocation.watchPosition(
+            (position) => {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                const accuracy = position.coords.accuracy;
+
+                console.log("Latest GPS tracking update:", lat, lng);
+
+                // Enviar ubicación real al servidor vía Socket.IO cada vez que cambie
+                socket.emit('enviar_ubicacion', { lat: lat, lng: lng });
+
+                // Crear o actualizar el marcador en el mapa
+                if (!currentMarker) {
+                    map.setView([lat, lng], 16);
+
+                    currentMarker = L.circle([lat, lng], {
+                        color: '#1a73e8',       
+                        fillColor: '#34a853',   
+                        fillOpacity: 0.6,       
+                        radius: 20              
+                    }).addTo(map);
+
+                    currentMarker.bindPopup(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`).openPopup();
+                } else {
+                    currentMarker.setLatLng([lat, lng]);
+                    currentMarker.setPopupContent(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`);
+                    map.panTo([lat, lng]);
+                }
+            },
+            (error) => {
+                console.error("GPS Geolocation failed:", error.message);
+                alert("Could not retrieve your GPS location. Please check your browser permissions.");
+            },
+            {
+                enableHighAccuracy: true, 
+                timeout: 10000,           
+                maximumAge: 0             
+            }
+        );
+
+        // Intervalo cada 3 segundos: reenvía la última posición conocida al servidor
+        setInterval(() => {
+            if (currentMarker) {
+                const currentLatLng = currentMarker.getLatLng();
+                console.log("3-Second Interval Heartbeat. Sending position:", currentLatLng.lat, currentLatLng.lng);
+                
+                // Envía las coordenadas actuales al servidor cada 3 segundos
+                socket.emit('enviar_ubicacion', { 
+                    lat: currentLatLng.lat, 
+                    lng: currentLatLng.lng 
+                });
+            }
+        }, 3000);
+
+    } else {
+        alert("Geolocation services are not supported by this browser.");
+    }
+}
+</script>
+
+
+
+
+
+
+
+
+
+
+    <!-- 3. Main Div Container -->
+    <div class="main-container">
+
+        <!-- 4. Photos Section -->
+
+
+
+
+
+
+
+
+
+        <!-- 5. Headings and 6. Paragraph Section -->
+        <section class="content-text">
+            <div class="container-section">
+         <h2>Rompe los Limites</h2>
+            <h3>Trabaja con amor</h3>
+<div class="photo-gallery">
+                 <div class="outer-geometric-frame">
+    <div class="mid-geometric-lines">
+      <div class="inner-sharp-border">
+           <img src="profil2.png"       style="width: 300px; height: 250px;" >
+
+          </div>
+          </div>
+                       </div>
+                        </div>
+
+
+         
+ <table style="border-collapse: collapse; font-family: 'Georgia', serif; color: #555555; font-size: 14px; background-color: #ffffff; max-width: 500px; width: 100%;">
+  <tbody>
+    <tr style="border-bottom: 1px solid #e0e0e0;">
+      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; width: 35%; background-color: #fafafa;">ID / Document</th>
+      <td style="padding: 12px 16px;">1021773</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #e0e0e0;">
+      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Name</th>
+      <td style="padding: 12px 16px; font-weight: bold; color: #444444;">Cristian</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #e0e0e0;">
+      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Phone</th>
+      <td style="padding: 12px 16px;">3156545314</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #e0e0e0;">
+      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Address</th>
+      <td style="padding: 12px 16px;">Calle 56 38-60 Palmira</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #e0e0e0;">
+      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Neighborhood</th>
+      <td style="padding: 12px 16px;">Simon Bolivar</td>
+    </tr>
+  </tbody>
+</table>
+
+
+
+                
+                
+           
+            </div>
+
+
+
+<footer class="site-footer">
+    <p>&copy; 2026 MyBrand. Cristian Mauricio Arcos All rights reserved.</p>
+</footer>
+
+
+
+
+
+
+
+
+
+
+
+
+</body>
+</html>
