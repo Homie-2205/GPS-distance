@@ -389,21 +389,6 @@
 
 <!-- Load Socket.IO client automatically provided by your Node server -->
 <script src="/socket.io/socket.io.js"></script>
-<script>
-  const socket = io();
-
-  if (navigator.geolocation) {
-    navigator.geolocation.watchPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        // Must match socket.on('send-location') in your server
-        socket.emit('send-location', { latitude, longitude });
-      },
-      (error) => console.error('GPS error:', error),
-      { enableHighAccuracy: true }
-    );
-  }
-</script>
 
 
 
