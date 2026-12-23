@@ -408,59 +408,71 @@
 
 
       <script>
+ <script>
+        // 1. Inicializar el mapa (centrado en Palmira por defecto)
+        const map = L.map('map').setView([3.5394, -76.3036], 14);
+        let currentMarker = null;
 
-        const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const path = require('path');
+        // Asegurar que Leaflet calcule bien el tamaño del contenedor
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 250);
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
+        // 2. Cargar capas del mapa (intenta backend primero, si falla usa OpenStreetMap directo)
+        fetch('/api/map-config')
+            .then(response => {
+                if (!response.ok) throw new Error('Sin respuesta de /api/map-config');
+                return response.json();
+            })
+            .then(config => {
+                L.tileLayer(config.urlTemplate, {
+                    maxZoom: config.options.maxZoom,
+                    attribution: config.options.attribution
+                }).addTo(map);
+                iniciarEscuchaDeUbicacion();
+            })
+            .catch(() => {
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                }).addTo(map);
+                iniciarEscuchaDeUbicacion();
+            });
 
-// Render provides the PORT environment variable automatically
-const PORT = process.env.PORT || 3000;
+        // 3. Escuchar coordenadas en tiempo real mediante Socket.IO
+        function iniciarEscuchaDeUbicacion() {
+            if (typeof io === 'undefined') {
+                console.warn('Socket.IO no está disponible. Abre esta página desde tu servidor Node.js.');
+                return;
+            }
 
-// Serve static frontend files from the "public" folder
-app.use(express.static(path.join(__dirname, 'public')));
+            const socket = io();
 
-// API endpoint for Leaflet tile configuration
-app.get('/api/map-config', (req, res) => {
-    res.json({
-        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        options: {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            socket.on('recibir_ubicacion', (datos) => {
+                const lat = datos.lat;
+                const lng = datos.lng;
+                const accuracyText = datos.accuracy ? `${Math.round(datos.accuracy)} metros` : 'Tiempo real';
+
+                if (!currentMarker) {
+                    map.setView([lat, lng], 16);
+
+                    currentMarker = L.circle([lat, lng], {
+                        color: '#1a73e8',
+                        fillColor: '#34a853',
+                        fillOpacity: 0.6,
+                        radius: 20
+                    }).addTo(map);
+
+                    currentMarker.bindPopup(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`).openPopup();
+                } else {
+                    currentMarker.setLatLng([lat, lng]);
+                    currentMarker.setPopupContent(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`);
+                    map.panTo([lat, lng]);
+                }
+            });
         }
-    });
-});
+    </script>
 
-// Store the latest location in memory so Device B sees it immediately upon connecting
-let latestLocation = null;
-
-// Real-time Socket.io connection handling
-io.on('connection', (socket) => {
-    console.log('Device connected:', socket.id);
-
-    // Send the last known position to a newly connected viewer (Device B)
-    if (latestLocation) {
-        socket.emit('receive-location', latestLocation);
-    }
-
-    // Listen for GPS updates from Device A and broadcast to all other connected devices
-    socket.on('send-location', (data) => {
-        latestLocation = data;
-        socket.broadcast.emit('receive-location', data);
-    });
-
-    socket.on('disconnect', () => {
-        console.log('Device disconnected:', socket.id);
-    });
-});
-
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
    
      
         </script>
