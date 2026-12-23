@@ -1,15 +1,14 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jaguar Green Store</title>
+    
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-     <style>
+
+    <style>
         /* ==========================================================================
            ESTILOS GENERALES Y DEL MAPA
            ========================================================================== */
@@ -364,243 +363,131 @@
             }
         }
     </style>
-
-
-
-
-    
 </head>
 <body>
 
-
-
-      <header class="hero-header">
-      
-           <div id="map"></div>
-    
-
-       
+    <header class="hero-header">
+        <div id="map"></div>
     </header>
-   
 
-    <!-- Leaflet JS JS -->
+    <div class="main-container">
+        <section class="content-text">
+            <div class="container-section">
+                <h2>Rompe los Limites</h2>
+                <h3>Trabaja con amor</h3>
+                
+                <div class="photo-gallery">
+                    <div class="outer-geometric-frame">
+                        <div class="mid-geometric-lines">
+                            <div class="inner-sharp-border">
+                                <img src="profil2.png" alt="Perfil" style="width: 300px; height: 250px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <table style="border-collapse: collapse; font-family: 'Georgia', serif; color: #555555; font-size: 14px; background-color: #ffffff; max-width: 500px; width: 100%;">
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #e0e0e0;">
+                            <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; width: 35%; background-color: #fafafa;">ID / Document</th>
+                            <td style="padding: 12px 16px;">1021773</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e0e0e0;">
+                            <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Name</th>
+                            <td style="padding: 12px 16px; font-weight: bold; color: #444444;">Cristian</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e0e0e0;">
+                            <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Phone</th>
+                            <td style="padding: 12px 16px;">3156545314</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e0e0e0;">
+                            <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Address</th>
+                            <td style="padding: 12px 16px;">Calle 56 38-60 Palmira</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e0e0e0;">
+                            <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Neighborhood</th>
+                            <td style="padding: 12px 16px;">Simon Bolivar</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 MyBrand. Cristian Mauricio Arcos All rights reserved.</p>
+    </footer>
+
+    <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
- 
 
-<!-- Load Socket.IO client automatically provided by your Node server -->
-<script src="/socket.io/socket.io.js"></script>
+    <!-- Socket.IO Client -->
+    <script src="/socket.io/socket.io.js"></script>
 
+    <script>
+        // 1. Inicializar el mapa (centrado en Palmira por defecto)
+        const map = L.map('map').setView([3.5394, -76.3036], 14);
+        let currentMarker = null;
 
+        // Asegurar que Leaflet calcule bien el tamaño del contenedor
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 250);
 
-      
+        // 2. Cargar capas del mapa (intenta backend primero, si falla usa OpenStreetMap directo)
+        fetch('/api/map-config')
+            .then(response => {
+                if (!response.ok) throw new Error('Sin respuesta de /api/map-config');
+                return response.json();
+            })
+            .then(config => {
+                L.tileLayer(config.urlTemplate, {
+                    maxZoom: config.options.maxZoom,
+                    attribution: config.options.attribution
+                }).addTo(map);
+                iniciarEscuchaDeUbicacion();
+            })
+            .catch(() => {
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                }).addTo(map);
+                iniciarEscuchaDeUbicacion();
+            });
 
-   
+        // 3. Escuchar coordenadas en tiempo real mediante Socket.IO
+        function iniciarEscuchaDeUbicacion() {
+            if (typeof io === 'undefined') {
+                console.warn('Socket.IO no está disponible. Abre esta página desde tu servidor Node.js.');
+                return;
+            }
 
-              
-         
-     
-      <script>
-// 1. Inicializar conexión con Socket.IO
-const socket = io();
+            const socket = io();
 
-// 2. Inicializar el mapa Leaflet
-const map = L.map('map').setView([51.505, -0.09], 13);
+            socket.on('recibir_ubicacion', (datos) => {
+                const lat = datos.lat;
+                const lng = datos.lng;
+                const accuracyText = datos.accuracy ? `${Math.round(datos.accuracy)} metros` : 'Tiempo real';
 
-// Cargar configuración del mapa desde el backend
-fetch('http://localhost:3000/api/map-config')
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json();
-    })
-    .then(config => {
-        L.tileLayer(config.urlTemplate, {
-            maxZoom: config.options.maxZoom,
-            attribution: config.options.attribution
-        }).addTo(map);
-        
-        console.log('Map configuration loaded successfully from backend.');
-        initializeGeolocation();
-    })
-    .catch(error => {
-        console.error('Error fetching map configuration:', error);
-        // Capa de respaldo (OpenStreetMap) si falla el backend
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
-
-        initializeGeolocation();
-    });
-
-// --- Funcionalidad de GPS, Marcador Circular y Envío por Socket.IO ---
-
-let currentMarker = null;
-
-function initializeGeolocation() {
-    if ("geolocation" in navigator) {
-        
-        // Obtener coordenadas GPS en tiempo real
-        const watchId = navigator.geolocation.watchPosition(
-            (position) => {
-                const lat = position.coords.latitude;
-                const lng = position.coords.longitude;
-                const accuracy = position.coords.accuracy;
-
-                console.log("Latest GPS tracking update:", lat, lng);
-
-                // Enviar ubicación real al servidor vía Socket.IO cada vez que cambie
-                socket.emit('enviar_ubicacion', { lat: lat, lng: lng });
-
-                // Crear o actualizar el marcador en el mapa
                 if (!currentMarker) {
                     map.setView([lat, lng], 16);
 
                     currentMarker = L.circle([lat, lng], {
-                        color: '#1a73e8',       
-                        fillColor: '#34a853',   
-                        fillOpacity: 0.6,       
-                        radius: 20              
+                        color: '#1a73e8',
+                        fillColor: '#34a853',
+                        fillOpacity: 0.6,
+                        radius: 20
                     }).addTo(map);
 
-                    currentMarker.bindPopup(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`).openPopup();
+                    currentMarker.bindPopup(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`).openPopup();
                 } else {
                     currentMarker.setLatLng([lat, lng]);
-                    currentMarker.setPopupContent(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`);
+                    currentMarker.setPopupContent(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`);
                     map.panTo([lat, lng]);
                 }
-            },
-            (error) => {
-                console.error("GPS Geolocation failed:", error.message);
-                alert("Could not retrieve your GPS location. Please check your browser permissions.");
-            },
-            {
-                enableHighAccuracy: true, 
-                timeout: 10000,           
-                maximumAge: 0             
-            }
-        );
-
-        // Intervalo cada 3 segundos: reenvía la última posición conocida al servidor
-        setInterval(() => {
-            if (currentMarker) {
-                const currentLatLng = currentMarker.getLatLng();
-                console.log("3-Second Interval Heartbeat. Sending position:", currentLatLng.lat, currentLatLng.lng);
-                
-                // Envía las coordenadas actuales al servidor cada 3 segundos
-                socket.emit('enviar_ubicacion', { 
-                    lat: currentLatLng.lat, 
-                    lng: currentLatLng.lng 
-                });
-            }
-        }, 3000);
-
-    } else {
-        alert("Geolocation services are not supported by this browser.");
-    }
-}
-</script>
-
-
-
-
-
-
-
-
-
-
-    <!-- 3. Main Div Container -->
-    <div class="main-container">
-
-        <!-- 4. Photos Section -->
-
-
-
-
-
-
-
-
-
-        <!-- 5. Headings and 6. Paragraph Section -->
-        <section class="content-text">
-            <div class="container-section">
-         <h2>Rompe los Limites</h2>
-            <h3>Trabaja con amor</h3>
-<div class="photo-gallery">
-                 <div class="outer-geometric-frame">
-    <div class="mid-geometric-lines">
-      
-
-
-           
-
-
-<div class="inner-sharp-border">
-
-
-           <img src="https://homie-2205.github.io/GPS-distance/profil2.png"       style="width: 300px; height: 250px;" >
-
-
-          
-
-          </div>
-          </div>
-                       </div>
-                        </div>
-
-
-         
- <table style="border-collapse: collapse; font-family: 'Georgia', serif; color: #555555; font-size: 14px; background-color: #ffffff; max-width: 500px; width: 100%;">
-  <tbody>
-    <tr style="border-bottom: 1px solid #e0e0e0;">
-      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; width: 35%; background-color: #fafafa;">ID / Document</th>
-      <td style="padding: 12px 16px;">1021773</td>
-    </tr>
-    <tr style="border-bottom: 1px solid #e0e0e0;">
-      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Name</th>
-      <td style="padding: 12px 16px; font-weight: bold; color: #444444;">Cristian</td>
-    </tr>
-    <tr style="border-bottom: 1px solid #e0e0e0;">
-      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Phone</th>
-      <td style="padding: 12px 16px;">3156545314</td>
-    </tr>
-    <tr style="border-bottom: 1px solid #e0e0e0;">
-      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Address</th>
-      <td style="padding: 12px 16px;">Calle 56 38-60 Palmira</td>
-    </tr>
-    <tr style="border-bottom: 1px solid #e0e0e0;">
-      <th style="padding: 12px 16px; text-align: left; font-weight: bold; color: #333333; border-right: 2px solid #d4af37; background-color: #fafafa;">Neighborhood</th>
-      <td style="padding: 12px 16px;">Simon Bolivar</td>
-    </tr>
-  </tbody>
-</table>
-
-
-
-                
-                
-           
-            </div>
-
-
-
-<footer class="site-footer">
-    <p>&copy; 2026 MyBrand. Cristian Mauricio Arcos All rights reserved.</p>
-</footer>
-
-
-
-
-
-
-
-
-
-
-
+            });
+        }
+    </script>
 
 </body>
 </html>
