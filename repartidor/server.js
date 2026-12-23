@@ -1,78 +1,60 @@
 
 
         
+
+
 const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const path = require("path");
-
 const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
 
-// INDEX.HTML IN ROOT
-app.use(express.static(__dirname));
+app.use(express.json());
 
-app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "index.html"));
-});
-
-// MAP CONFIGURATION
-app.get("/api/map-config", (req, res) => {
-    res.json({
-        tiles: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        attribution: "&copy; OpenStreetMap contributors"
-    });
-});
-
-// LAST GPS LOCATION
 let latestLocation = null;
 
-io.on("connection", (socket) => {
+// Open the HTML page
+app.get("/", (req, res) => {
+    res.sendFile(__dirname + "/index.html");
+});
 
-    console.log("Connected:", socket.id);
+// Receive GPS coordinates
+app.post("/api/location", (req, res) => {
+    const { latitude, longitude, accuracy } = req.body;
 
-    const role = socket.handshake.auth?.role;
-
-    if (latestLocation) {
-        socket.emit("location-update", latestLocation);
+    if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude)
+    ) {
+        return res.status(400).json({
+            error: "Invalid GPS coordinates"
+        });
     }
 
-    socket.on("send-location", (data) => {
+    latestLocation = {
+        latitude,
+        longitude,
+        accuracy,
+        timestamp: new Date().toISOString()
+    };
 
-        if (role !== "sender") return;
+    console.log("GPS UPDATED:", latestLocation);
 
-        const lat = Number(data?.lat);
-        const lng = Number(data?.lng);
-
-        if (
-            !Number.isFinite(lat) ||
-            !Number.isFinite(lng) ||
-            lat < -90 || lat > 90 ||
-            lng < -180 || lng > 180
-        ) return;
-
-        latestLocation = {
-            lat,
-            lng,
-            timestamp: Date.now()
-        };
-
-        io.emit("location-update", latestLocation);
-
-        console.log("GPS location:", latestLocation);
+    res.json({
+        success: true,
+        location: latestLocation
     });
+});
 
-    socket.on("disconnect", () => {
-        console.log("Disconnected:", socket.id);
-    });
+// Get latest GPS coordinates
+app.get("/api/location", (req, res) => {
+    res.json(latestLocation);
 });
 
 const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, "0.0.0.0", () => {
-    console.log("GPS server running on port " + PORT);
+app.listen(PORT, "0.0.0.0", () => {
+    console.log("GPS backend running on port " + PORT);
 });
+
+
 
 
     
