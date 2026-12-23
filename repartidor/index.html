@@ -247,88 +247,104 @@
     <script src="/socket.io/socket.io.js"></script>
 
    
-      
-        <script>
+   
 
-  const socket = io();
-  let map;
-  let accuracyCircle = null;
+<script>
+(async function initLiveMap() {
+    // 1. Fetch map & circle configuration from your backend
+    const res = await fetch('/api/map-config');
+    const config = await res.json();
 
-  // 1. Load map configuration from your backend
-  fetch('/api/map-config')
-    .then((res) => res.json())
-    .then((config) => {
-      const defaultCenter = config.defaultCenter || [3.5394, -76.3036];
-      const defaultZoom = config.defaultZoom || 15;
+    const intervalMs = config.updateIntervalMs || 3000;
+    const defaultLatLng = [config.defaultCenter.lat, config.defaultCenter.lng];
 
-      map = L.map('map').setView(defaultCenter, defaultZoom);
+    // 2. Initialize Leaflet map (no pin marker)
+    const map = L.map('map').setView(defaultLatLng, config.circleConfig.defaultZoom || 16);
+    L.tileLayer(config.urlTemplate, config.options).addTo(map);
 
-      L.tileLayer(config.tileUrl || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: config.attribution || '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+    let accuracyCircle = null;
+    let firstFix = true;
 
-      startTracking();
-    })
-    .catch(() => {
-      // Fallback if /api/map-config fails
-      map = L.map('map').setView([3.5394, -76.3036], 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+    // 3. Function to create or move the accuracy circle on the map
+    function updateCircleOnMap(data) {
+        if (!data || data.lat === null || data.lng === null) return;
 
-      startTracking();
+        const latLng = [Number(data.lat), Number(data.lng)];
+        const radius = Number(data.accuracy) > 0
+            ? Number(data.accuracy)
+            : (config.circleConfig.defaultRadius || 25);
+
+        if (!accuracyCircle) {
+            accuracyCircle = L.circle(latLng, {
+                radius: radius,
+                ...config.circleConfig.style
+            }).addTo(map);
+
+            if (data.label || config.circleConfig.popupText) {
+                accuracyCircle.bindPopup(data.label || config.circleConfig.popupText);
+            }
+        } else {
+            accuracyCircle.setLatLng(latLng);
+            accuracyCircle.setRadius(radius);
+            if (data.label) {
+                accuracyCircle.setPopupContent(data.label);
+            }
+        }
+
+        if (firstFix) {
+            map.setView(latLng, config.circleConfig.defaultZoom || 16);
+            firstFix = false;
+        } else {
+            map.panTo(latLng);
+        }
+    }
+
+    // 4. Connect to Socket.IO and listen for real-time updates
+    const socket = io();
+
+    socket.on('recibir_ubicacion', (data) => {
+        updateCircleOnMap(data);
     });
 
-  // 2. Update or create ONLY the circle (no pin marker)
-  function updateCircle(lat, lng, accuracy = 30) {
-    if (!map) return;
+    // 5. Read device GPS and send to backend every 3 seconds
+    function pollAndSendGPS() {
+        if (!('geolocation' in navigator)) {
+            console.warn('Geolocation is not supported by this browser.');
+            return;
+        }
 
-    const coords = [lat, lng];
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const payload = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude,
+                    accuracy: position.coords.accuracy
+                };
 
-    if (!accuracyCircle) {
-      accuracyCircle = L.circle(coords, {
-        radius: accuracy,
-        color: '#136AEC',
-        fillColor: '#136AEC',
-        fillOpacity: 0.25,
-        weight: 2
-      }).addTo(map);
-    } else {
-      accuracyCircle.setLatLng(coords);
-      accuracyCircle.setRadius(accuracy);
+                // Update local circle immediately and emit to server
+                updateCircleOnMap({
+                    ...payload,
+                    label: `<b>You are here!</b><br>Lat: ${payload.lat.toFixed(6)}, Lng: ${payload.lng.toFixed(6)}<br>Accuracy: within ${Math.round(payload.accuracy)} meters.`
+                });
+                socket.emit('enviar_ubicacion', payload);
+            },
+            (err) => {
+                console.error('GPS error:', err.message);
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 2500,
+                maximumAge: 0
+            }
+        );
     }
 
-    map.setView(coords, map.getZoom());
-  }
-
-  // 3. Track device GPS and emit to server
-  function startTracking() {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.watchPosition(
-        (position) => {
-          const { latitude, longitude, accuracy } = position.coords;
-          updateCircle(latitude, longitude, accuracy);
-          socket.emit('enviar_ubicacion', {
-            lat: latitude,
-            lng: longitude,
-            accuracy: accuracy
-          });
-        },
-        (err) => console.error('GPS error:', err),
-        { enableHighAccuracy: true, maximumAge: 3000 }
-      );
-    }
-  }
-
-  // 4. Listen for incoming updates from the server
-  socket.on('recibir_ubicacion', (data) => {
-    if (data && data.lat != null && data.lng != null) {
-      updateCircle(Number(data.lat), Number(data.lng), Number(data.accuracy) || 30);
-    }
-  });
+    // Run immediately on load, then repeat every 3 seconds
+    pollAndSendGPS();
+    setInterval(pollAndSendGPS, intervalMs);
+})();
 </script>
 
-            
    
 
 
