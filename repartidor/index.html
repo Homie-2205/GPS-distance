@@ -253,35 +253,39 @@
 <script>
 
 
+const BACKEND_URL = "YOUR_RENDER_BACKEND_URL";
 
-const socket = io();
-
-// Current GPS position
-let currentGPS = null;
-
-// Connect to backend
-socket.on("connect", () => {
-    console.log("Connected to backend");
-});
-
-// Get GPS automatically
-if (navigator.geolocation) {
+if ("geolocation" in navigator) {
 
     navigator.geolocation.watchPosition(
+        async (position) => {
 
-        (position) => {
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
 
-            currentGPS = {
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude
-            };
+            console.log("Latitude:", latitude);
+            console.log("Longitude:", longitude);
 
-            console.log("GPS updated:", currentGPS);
+            try {
+                await fetch(BACKEND_URL + "/api/location", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        latitude: latitude,
+                        longitude: longitude
+                    })
+                });
+
+            } catch (error) {
+                console.error("Backend error:", error);
+            }
 
         },
 
         (error) => {
-            console.error("GPS error:", error.message);
+            console.error("GPS Error:", error.message);
         },
 
         {
@@ -291,27 +295,9 @@ if (navigator.geolocation) {
         }
     );
 
+} else {
+    alert("Geolocation is not supported.");
 }
-
-// Send GPS every 3 seconds
-setInterval(() => {
-
-    if (currentGPS && socket.connected) {
-
-        socket.emit("send-location", currentGPS);
-
-        console.log("Location sent:", currentGPS);
-    }
-
-}, 3000);
-
-// Receive GPS from another device
-socket.on("receive-location", (location) => {
-
-    console.log("Location received:", location);
-
-});
-
 
     
 </script>
