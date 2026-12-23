@@ -13,56 +13,34 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
-let ultimaUbicacion = null;
 
+// Servir archivos estáticos desde el directorio raíz
 app.use(express.static(__dirname));
 
-// Página emisora (tu index.html actual)
+// Ruta principal para servir index.html
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Pantalla para ver las coordenadas y el círculo moviéndose en el mapa
-app.get('/viewer', (req, res) => {
-    res.sendFile(path.join(__dirname, 'viewer.html'));
-});
-
-// Configuración del mapa para Leaflet
+// Endpoint de configuración del mapa para Leaflet
 app.get('/api/map-config', (req, res) => {
     res.json({
-        urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png',
+        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         options: {
             maxZoom: 19,
-            attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }
     });
 });
 
+// Manejo de conexiones en tiempo real con Socket.IO
 io.on('connection', (socket) => {
     console.log(`Cliente conectado: ${socket.id}`);
 
-    // Enviar última ubicación al abrir la pantalla del mapa
-    if (ultimaUbicacion) {
-        socket.emit('recibir_ubicacion', ultimaUbicacion);
-    }
-
+    // Escuchar ubicación (soporta tanto 'enviar_ubicacion' como 'send-location')
     const manejarUbicacion = (datos) => {
-        if (!datos) return;
-        const lat = Number(datos.lat);
-        const lng = Number(datos.lng);
-
-        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
-            ultimaUbicacion = {
-                lat,
-                lng,
-                timestamp: new Date().toLocaleTimeString()
-            };
-
-            // Imprimir coordenadas en la consola del backend
-            console.log(`📍 Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)} (${ultimaUbicacion.timestamp})`);
-
-            // Enviar a la pantalla del mapa
-            io.emit('recibir_ubicacion', ultimaUbicacion);
+        if (datos && typeof datos.lat === 'number' && typeof datos.lng === 'number') {
+            io.emit('recibir_ubicacion', datos);
         }
     };
 
@@ -76,5 +54,4 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, () => {
     console.log(`Servidor corriendo en http://localhost:${PORT}`);
-    console.log(`Pantalla de monitoreo en http://localhost:${PORT}/viewer`);
 });
