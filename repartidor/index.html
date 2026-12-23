@@ -254,155 +254,64 @@
 
 
 
-const map = L.map('map').setView([4.711, -74.072], 13);
-
-// OpenStreetMap configuration from Render
-fetch('/api/map-config')
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Map configuration error');
-        }
-        return response.json();
-    })
-    .then(config => {
-        L.tileLayer(config.urlTemplate, {
-            maxZoom: config.options.maxZoom,
-            attribution: config.options.attribution
-        }).addTo(map);
-
-        initializeGeolocation();
-    })
-    .catch(error => {
-        console.error('Map error:', error);
-
-        L.tileLayer(
-            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap contributors'
-            }
-        ).addTo(map);
-
-        initializeGeolocation();
-    });
-
-// Connect to Render Socket.IO
 const socket = io();
 
-// GPS variables
-let currentMarker = null;
-let accuracyCircle = null;
-let latestGPS = null;
+// Current GPS position
+let currentGPS = null;
 
-// Connection status
-socket.on('connect', () => {
-    console.log('Connected to Render:', socket.id);
-
-    if (latestGPS) {
-        socket.emit('send-location', latestGPS);
-    }
+// Connect to backend
+socket.on("connect", () => {
+    console.log("Connected to backend");
 });
 
-socket.on('disconnect', () => {
-    console.log('Disconnected from Render');
-});
-
-// DEVICE A GPS
-function initializeGeolocation() {
-
-    if (!navigator.geolocation) {
-        alert('GPS is not supported by this browser.');
-        return;
-    }
+// Get GPS automatically
+if (navigator.geolocation) {
 
     navigator.geolocation.watchPosition(
 
         (position) => {
 
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
-            const accuracy = position.coords.accuracy;
-
-            // Save latest GPS
-            latestGPS = {
-                latitude: lat,
-                longitude: lng,
-                accuracy: accuracy
+            currentGPS = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
             };
 
-            console.log('A GPS position:', latestGPS);
-
-            const coords = [lat, lng];
-
-            // Create marker only once
-            if (!currentMarker) {
-
-                currentMarker = L.circle(coords, {
-                    color: '#1a73e8',
-                    fillColor: '#34a853',
-                    fillOpacity: 0.6,
-                    radius: 20
-                }).addTo(map);
-
-                currentMarker.bindPopup(
-                    'Device A GPS<br>Accuracy: ' +
-                    Math.round(accuracy) + ' meters'
-                );
-
-                accuracyCircle = L.circle(coords, {
-                    color: '#1a73e8',
-                    fillOpacity: 0.08,
-                    radius: accuracy
-                }).addTo(map);
-
-                map.setView(coords, 17);
-
-            } else {
-
-                // Move existing marker
-                currentMarker.setLatLng(coords);
-
-                currentMarker.setPopupContent(
-                    'Device A GPS<br>Accuracy: ' +
-                    Math.round(accuracy) + ' meters'
-                );
-
-                accuracyCircle.setLatLng(coords);
-                accuracyCircle.setRadius(accuracy);
-
-                map.panTo(coords);
-            }
+            console.log("GPS updated:", currentGPS);
 
         },
 
         (error) => {
-            console.error('GPS error:', error.message);
-            alert('GPS error: ' + error.message);
+            console.error("GPS error:", error.message);
         },
 
         {
             enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 0
+            maximumAge: 0,
+            timeout: 15000
         }
     );
+
 }
 
-// SEND A GPS EVERY 3 SECONDS
+// Send GPS every 3 seconds
 setInterval(() => {
 
-    if (latestGPS && socket.connected) {
+    if (currentGPS && socket.connected) {
 
-        socket.emit('send-location', latestGPS);
+        socket.emit("send-location", currentGPS);
 
-        console.log(
-            'A location sent to Render:',
-            latestGPS.latitude,
-            latestGPS.longitude
-        );
+        console.log("Location sent:", currentGPS);
     }
 
 }, 3000);
+
+// Receive GPS from another device
+socket.on("receive-location", (location) => {
+
+    console.log("Location received:", location);
+
+});
+
 
     
 </script>
