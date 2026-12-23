@@ -7,50 +7,46 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+// Render provides the PORT environment variable automatically
 const PORT = process.env.PORT || 3000;
 
-// Serve index.html from the root directory
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
+// Serve static frontend files from the "public" folder
+app.use(express.static(path.join(__dirname, 'public')));
 
-// Serve receiver.html from the root directory
-app.get('/receiver.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'receiver.html'));
-});
-
-// API route for OpenStreetMap config
+// API endpoint for Leaflet tile configuration
 app.get('/api/map-config', (req, res) => {
     res.json({
-        urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         options: {
             maxZoom: 19,
-            attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }
     });
 });
 
+// Store the latest location in memory so Device B sees it immediately upon connecting
 let latestLocation = null;
 
+// Real-time Socket.io connection handling
 io.on('connection', (socket) => {
-    console.log('Dispositivo conectado:', socket.id);
+    console.log('Device connected:', socket.id);
 
+    // Send the last known position to a newly connected viewer (Device B)
     if (latestLocation) {
         socket.emit('receive-location', latestLocation);
     }
 
-    // Receives updates every 3 seconds ONLY when the user moves
+    // Listen for GPS updates from Device A and broadcast to all other connected devices
     socket.on('send-location', (data) => {
         latestLocation = data;
-        console.log(`Usuario en movimiento -> Lat: ${data.lat}, Lng: ${data.lng}`);
         socket.broadcast.emit('receive-location', data);
     });
 
     socket.on('disconnect', () => {
-        console.log('Dispositivo desconectado:', socket.id);
+        console.log('Device disconnected:', socket.id);
     });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor corriendo en el puerto ${PORT}`);
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 });
