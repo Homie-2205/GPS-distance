@@ -246,69 +246,108 @@
     <!-- Socket.IO Client -->
     <script src="/socket.io/socket.io.js"></script>
 
-    <script>
-        // 1. Inicializar el mapa (centrado en Palmira por defecto)
-        const map = L.map('map').setView([3.5394, -76.3036], 14);
-        let currentMarker = null;
+   
+      
+        <script>
+    const socket = io();
+    let map;
+    let marker;
+    let accuracyCircle;
+    let latestCoords = null;
+    let defaultZoom = 16;
 
-        // Asegurar que Leaflet calcule bien el tamaño del contenedor
-        setTimeout(() => {
-            map.invalidateSize();
-        }, 250);
+    // 1. Fetch map settings from your backend and initialize Leaflet
+    async function initMap() {
+        try {
+            const response = await fetch('/api/map-config');
+            const config = await response.json();
 
-        // 2. Cargar capas del mapa (intenta backend primero, si falla usa OpenStreetMap directo)
-        fetch('/api/map-config')
-            .then(response => {
-                if (!response.ok) throw new Error('Sin respuesta de /api/map-config');
-                return response.json();
-            })
-            .then(config => {
-                L.tileLayer(config.urlTemplate, {
-                    maxZoom: config.options.maxZoom,
-                    attribution: config.options.attribution
-                }).addTo(map);
-                iniciarEscuchaDeUbicacion();
-            })
-            .catch(() => {
-                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                }).addTo(map);
-                iniciarEscuchaDeUbicacion();
-            });
+            defaultZoom = config.pinConfig?.defaultZoom || 16;
 
-        // 3. Escuchar coordenadas en tiempo real mediante Socket.IO
-        function iniciarEscuchaDeUbicacion() {
-            if (typeof io === 'undefined') {
-                console.warn('Socket.IO no está disponible. Abre esta página desde tu servidor Node.js.');
-                return;
-            }
+            // Initialize map centered at [0, 0] until GPS locks in
+            map = L.map('map').setView([0, 0], 2);
 
-            const socket = io();
+            L.tileLayer(config.urlTemplate, config.options).addTo(map);
 
-            socket.on('recibir_ubicacion', (datos) => {
-                const lat = datos.lat;
-                const lng = datos.lng;
-                const accuracyText = datos.accuracy ? `${Math.round(datos.accuracy)} metros` : 'Tiempo real';
-
-                if (!currentMarker) {
-                    map.setView([lat, lng], 16);
-
-                    currentMarker = L.circle([lat, lng], {
-                        color: '#1a73e8',
-                        fillColor: '#34a853',
-                        fillOpacity: 0.6,
-                        radius: 20
-                    }).addTo(map);
-
-                    currentMarker.bindPopup(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`).openPopup();
-                } else {
-                    currentMarker.setLatLng([lat, lng]);
-                    currentMarker.setPopupContent(`<b>Ubicación recibida</b><br>Precisión: ${accuracyText}`);
-                    map.panTo([lat, lng]);
-                }
-            });
+            // Start tracking GPS and listening for backend updates
+            startGPSTracking();
+            listenToSocketUpdates();
+        } catch (error) {
+            console.error('Error loading map configuration from backend:', error);
         }
-    </script>
+    }
+
+    // 2. Track device GPS and emit to backend every 3 seconds
+    function startGPSTracking() {
+        if (!('geolocation' in navigator)) {
+            alert('Geolocation is not supported by your browser.');
+            return;
+        }
+
+        // Continuously watch GPS position
+        navigator.geolocation.watchPosition(
+            (position) => {
+                latestCoords = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude,
+                    accuracy: position.coords.accuracy
+                };
+            },
+            (error) => {
+                console.error('GPS Error:', error.message);
+            },
+            {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 5000
+            }
+        );
+
+        // Send coordinates to backend every 3 seconds
+        setInterval(() => {
+            if (latestCoords) {
+                socket.emit('enviar_ubicacion', latestCoords);
+            }
+        }, 3000);
+    }
+
+    // 3. Receive coordinates from backend and update marker + accuracy circle
+    function listenToSocketUpdates() {
+        socket.on('recibir_ubicacion', (data) => {
+            if (!map || data.lat === null || data.lng === null) return;
+
+            const latLng = [data.lat, data.lng];
+
+            if (!marker) {
+                // First location received: create pin, accuracy circle, and zoom in
+                marker = L.marker(latLng).addTo(map);
+                marker.bindPopup(data.label).openPopup();
+
+                accuracyCircle = L.circle(latLng, {
+                    radius: data.accuracy || 0,
+                    color: '#136AEC',
+                    fillColor: '#136AEC',
+                    fillOpacity: 0.15
+                }).addTo(map);
+
+                map.setView(latLng, defaultZoom);
+            } else {
+                // Subsequent updates: move pin, update popup, and resize circle
+                marker.setLatLng(latLng);
+                marker.setPopupContent(data.label);
+
+                accuracyCircle.setLatLng(latLng);
+                accuracyCircle.setRadius(data.accuracy || 0);
+
+                map.panTo(latLng);
+            }
+        });
+    }
+
+    // Start the app
+    initMap();
+</script>
+
+
 </body>
 </html>
