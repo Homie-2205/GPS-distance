@@ -22,6 +22,32 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+  navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const lat = position.coords.coords ? position.coords.coords.latitude : position.coords.latitude;
+            const lng = position.coords.coords ? position.coords.coords.longitude : position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            // Pan and zoom the map to the user's location
+            map.setView([lat, lng], 14);
+
+            // Add a new pin at the user's detected location
+            L.marker([lat, lng])
+                .addTo(map)
+                .bindPopup(`<b>You are here!</b><br>Accuracy: within ${Math.round(accuracy)} meters.`)
+                .openPopup();
+        },
+        (error) => {
+            console.error(`Geolocation error (${error.code}): ${error.message}`);
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 3000,
+            maximumAge: 0
+        }
+    );
+}
+
 // Endpoint de configuración del mapa para Leaflet
 app.get('/api/map-config', (req, res) => {
     res.json({
