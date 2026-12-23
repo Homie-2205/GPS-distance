@@ -39,8 +39,10 @@ io.on('connection', (socket) => {
         socket.emit('receive-location', latestLocation);
     }
 
+    // Receives updates every 3 seconds ONLY when the user moves
     socket.on('send-location', (data) => {
         latestLocation = data;
+        console.log(`Usuario en movimiento -> Lat: ${data.lat}, Lng: ${data.lng}`);
         socket.broadcast.emit('receive-location', data);
     });
 
