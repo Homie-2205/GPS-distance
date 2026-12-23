@@ -1,6 +1,9 @@
-const express = require('express');
+
+
+        const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
@@ -8,6 +11,9 @@ const io = new Server(server);
 
 // Render provides the PORT environment variable automatically
 const PORT = process.env.PORT || 3000;
+
+// Serve static frontend files from the "public" folder
+app.use(express.static(path.join(__dirname, )));
 
 // API endpoint for Leaflet tile configuration
 app.get('/api/map-config', (req, res) => {
