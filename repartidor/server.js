@@ -1,60 +1,32 @@
 
 
 
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const path = require('path');
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
 
-const PORT = process.env.PORT || 3000;
+const map = L.map('map').setView([51.505, -0.09], 13);
 
-// Serve static files from the root directory
-app.use(express.static(__dirname));
-
-// Serve index.html from the root directory
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-// Serve receiver.html from the root directory
-app.get('/receiver.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'receiver.html'));
-});
-
-// API route for OpenStreetMap config
-app.get('/api/map-config', (req, res) => {
-    res.json({
-        urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        options: {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
+// Fetch layer settings dynamically from the Node.js backend
+fetch('http://localhost:3000/api/map-config')
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
         }
+        return response.json();
+    })
+    .then(config => {
+        // Create tile layer using background details supplied by server
+        L.tileLayer(config.urlTemplate, {
+            maxZoom: config.options.maxZoom,
+            attribution: config.options.attribution
+        }).addTo(map);
+        
+        console.log('Map configuration loaded successfully from backend.');
+    })
+    .catch(error => {
+        console.error('Error fetching map configuration:', error);
+        // Fallback tile layer if backend is unreachable
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
     });
-});
-
-let latestLocation = null;
-
-io.on('connection', (socket) => {
-    console.log('Dispositivo conectado:', socket.id);
-
-    if (latestLocation) {
-        socket.emit('receive-location', latestLocation);
-    }
-
-    socket.on('send-location', (data) => {
-        latestLocation = data;
-        socket.broadcast.emit('receive-location', data);
-    });
-
-    socket.on('disconnect', () => {
-        console.log('Dispositivo desconectado:', socket.id);
-    });
-});
-
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor corriendo en el puerto ${PORT}`);
-});
