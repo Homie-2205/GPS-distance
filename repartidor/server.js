@@ -1,74 +1,78 @@
 
 
         
-const express = require('express');
-const http = require('http');
-const path = require('path');
-const { Server } = require('socket.io');
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = process.env.PORT || 3000;
+// INDEX.HTML IN ROOT
+app.use(express.static(__dirname));
 
-// Serve HTML files
-app.use(express.static(path.join(__dirname, 'public')));
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "index.html"));
+});
 
-// OpenStreetMap configuration
-app.get('/api/map-config', (req, res) => {
+// MAP CONFIGURATION
+app.get("/api/map-config", (req, res) => {
     res.json({
-        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        options: {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
-        }
+        tiles: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attribution: "&copy; OpenStreetMap contributors"
     });
 });
 
-// Store latest GPS location from A
+// LAST GPS LOCATION
 let latestLocation = null;
 
-io.on('connection', (socket) => {
+io.on("connection", (socket) => {
 
-    console.log('Device A connected:', socket.id);
+    console.log("Connected:", socket.id);
 
-    // Receive GPS coordinates from A
-    socket.on('send-location', (data) => {
+    const role = socket.handshake.auth?.role;
+
+    if (latestLocation) {
+        socket.emit("location-update", latestLocation);
+    }
+
+    socket.on("send-location", (data) => {
+
+        if (role !== "sender") return;
+
+        const lat = Number(data?.lat);
+        const lng = Number(data?.lng);
 
         if (
-            !data ||
-            typeof data.latitude !== 'number' ||
-            typeof data.longitude !== 'number' ||
-            !Number.isFinite(data.latitude) ||
-            !Number.isFinite(data.longitude) ||
-            data.latitude < -90 ||
-            data.latitude > 90 ||
-            data.longitude < -180 ||
-            data.longitude > 180
-        ) {
-            return;
-        }
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lng) ||
+            lat < -90 || lat > 90 ||
+            lng < -180 || lng > 180
+        ) return;
 
         latestLocation = {
-            latitude: data.latitude,
-            longitude: data.longitude,
-            accuracy: data.accuracy,
+            lat,
+            lng,
             timestamp: Date.now()
         };
 
-        console.log('A GPS:', latestLocation);
+        io.emit("location-update", latestLocation);
 
-        // Broadcast to connected viewers
-        socket.broadcast.emit('receive-location', latestLocation);
+        console.log("GPS location:", latestLocation);
     });
 
-    socket.on('disconnect', () => {
-        console.log('Device A disconnected');
+    socket.on("disconnect", () => {
+        console.log("Disconnected:", socket.id);
     });
-
 });
 
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+const PORT = process.env.PORT || 3000;
+
+server.listen(PORT, "0.0.0.0", () => {
+    console.log("GPS server running on port " + PORT);
 });
+
+
+    
