@@ -1,32 +1,32 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path'); // 1. Importa el módulo path para manejar rutas de archivos
+const app = express();
+const PORT = 3000;
 
+// Enable CORS so the frontend application can access the endpoint
+app.use(cors());
+app.use(express.json());
 
+// 2. Sirve todos los archivos estáticos (CSS, JS, imágenes) desde la raíz del proyecto
+app.use(express.static(path.join(__dirname)));
 
-
-
-const map = L.map('map').setView([51.505, -0.09], 13);
-
-// Fetch layer settings dynamically from the Node.js backend
-fetch('http://localhost:3000/api/map-config')
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json();
-    })
-    .then(config => {
-        // Create tile layer using background details supplied by server
-        L.tileLayer(config.urlTemplate, {
-            maxZoom: config.options.maxZoom,
-            attribution: config.options.attribution
-        }).addTo(map);
-        
-        console.log('Map configuration loaded successfully from backend.');
-    })
-    .catch(error => {
-        console.error('Error fetching map configuration:', error);
-        // Fallback tile layer if backend is unreachable
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+// Endpoint providing map initialization configurations to the frontend client
+app.get('/api/map-config', (req, res) => {
+    res.json({
+        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        options: {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+        }
     });
+});
+
+// 3. Ruta principal que envía el archivo index.html cuando entras a http://localhost:3000
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.listen(PORT, () => {
+    console.log(`Map backend architecture running on http://localhost:${PORT}`);
+});
