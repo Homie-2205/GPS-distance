@@ -14,6 +14,9 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 
+// Guardar la última ubicación conocida para nuevos clientes conectados
+let ultimaUbicacion = null;
+
 // Servir archivos estáticos desde el directorio raíz
 app.use(express.static(__dirname));
 
@@ -37,10 +40,29 @@ app.get('/api/map-config', (req, res) => {
 io.on('connection', (socket) => {
     console.log(`Cliente conectado: ${socket.id}`);
 
-    // Escuchar ubicación (soporta tanto 'enviar_ubicacion' como 'send-location')
+    // Enviar la última ubicación apenas se conecte un cliente
+    if (ultimaUbicacion) {
+        socket.emit('recibir_ubicacion', ultimaUbicacion);
+    }
+
+    // Escuchar ubicación (soporta 'enviar_ubicacion' y 'send-location')
     const manejarUbicacion = (datos) => {
-        if (datos && typeof datos.lat === 'number' && typeof datos.lng === 'number') {
-            io.emit('recibir_ubicacion', datos);
+        if (!datos) return;
+
+        const lat = Number(datos.lat);
+        const lng = Number(datos.lng);
+
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+            ultimaUbicacion = {
+                ...datos,
+                lat,
+                lng,
+                id: socket.id,
+                timestamp: Date.now()
+            };
+
+            // Enviar a todos los clientes conectados (o usa socket.broadcast.emit para excluir al emisor)
+            io.emit('recibir_ubicacion', ultimaUbicacion);
         }
     };
 
