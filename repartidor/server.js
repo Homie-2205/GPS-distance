@@ -13,6 +13,7 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
+const BROADCAST_INTERVAL_MS = 3000; // Real-time update interval: every 3 seconds
 
 app.use(express.json());
 app.use(express.static(__dirname));
@@ -47,6 +48,24 @@ function parseValidCoords(lat, lng) {
     return null;
 }
 
+// Helper to update state and broadcast immediately
+function updateAndBroadcastLocation(lat, lng, accuracy) {
+    const coords = parseValidCoords(lat, lng);
+    if (!coords) return null;
+
+    const safeAccuracy = Number.isFinite(Number(accuracy)) ? Number(accuracy) : 0;
+    currentLocation = {
+        lat: coords.lat,
+        lng: coords.lng,
+        accuracy: safeAccuracy,
+        label: `<b>You are here!</b><br>Accuracy: within ${Math.round(safeAccuracy)} meters.`,
+        updatedAt: new Date().toISOString()
+    };
+
+    io.emit('recibir_ubicacion', currentLocation);
+    return currentLocation;
+}
+
 // 1. Serve the main map page
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
@@ -55,8 +74,9 @@ app.get('/', (req, res) => {
 // 2. Backend Map & Circle Configuration Endpoint
 app.get('/api/map-config', (req, res) => {
     res.json({
-        urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png',
+        urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         defaultCenter: DEFAULT_CENTER,
+        updateIntervalMs: BROADCAST_INTERVAL_MS,
         options: {
             maxZoom: 19,
             attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
@@ -82,18 +102,9 @@ app.get('/api/location', (req, res) => {
 
 // 4. REST Endpoint to receive GPS coordinates via HTTP POST
 app.post('/api/location', (req, res) => {
-    const coords = parseValidCoords(req.body.lat, req.body.lng);
-    if (coords) {
-        const safeAccuracy = Number.isFinite(Number(req.body.accuracy)) ? Number(req.body.accuracy) : 0;
-        currentLocation = {
-            lat: coords.lat,
-            lng: coords.lng,
-            accuracy: safeAccuracy,
-            label: `<b>You are here!</b><br>Accuracy: within ${Math.round(safeAccuracy)} meters.`,
-            updatedAt: new Date().toISOString()
-        };
-        io.emit('recibir_ubicacion', currentLocation);
-        return res.json({ status: 'ok', location: currentLocation });
+    const updated = updateAndBroadcastLocation(req.body.lat, req.body.lng, req.body.accuracy);
+    if (updated) {
+        return res.json({ status: 'ok', location: updated });
     }
     res.status(400).json({ error: 'Invalid lat or lng coordinates' });
 });
@@ -110,20 +121,7 @@ io.on('connection', (socket) => {
     // Listen for live coordinates from a device
     const manejarUbicacion = (datos) => {
         if (!datos) return;
-        const coords = parseValidCoords(datos.lat, datos.lng);
-        if (coords) {
-            const safeAccuracy = Number.isFinite(Number(datos.accuracy)) ? Number(datos.accuracy) : 0;
-            currentLocation = {
-                lat: coords.lat,
-                lng: coords.lng,
-                accuracy: safeAccuracy,
-                label: `<b>You are here!</b><br>Accuracy: within ${Math.round(safeAccuracy)} meters.`,
-                updatedAt: new Date().toISOString()
-            };
-
-            // Broadcast updated circle data to all connected maps
-            io.emit('recibir_ubicacion', currentLocation);
-        }
+        updateAndBroadcastLocation(datos.lat, datos.lng, datos.accuracy);
     };
 
     socket.on('enviar_ubicacion', manejarUbicacion);
@@ -133,6 +131,16 @@ io.on('connection', (socket) => {
         console.log(`Cliente desconectado: ${socket.id}`);
     });
 });
+
+// 6. Broadcast the latest stored location every 3 seconds to all connected clients
+setInterval(() => {
+    if (currentLocation.lat !== null && currentLocation.lng !== null) {
+        io.emit('recibir_ubicacion', {
+            ...currentLocation,
+            serverBroadcastAt: new Date().toISOString()
+        });
+    }
+}, BROADCAST_INTERVAL_MS);
 
 server.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor corriendo en http://localhost:${PORT}`);
