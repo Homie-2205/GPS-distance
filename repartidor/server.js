@@ -4,29 +4,10 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-
-// Enable CORS so an external frontend can connect to Socket.IO
-const io = new Server(server, {
-    cors: {
-        origin: '*',
-        methods: ['GET', 'POST']
-    }
-});
+const io = new Server(server);
 
 // Render provides the PORT environment variable automatically
 const PORT = process.env.PORT || 3000;
-
-// Enable CORS for Express API routes
-app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
-    next();
-});
-
-// Optional health check route for Render
-app.get('/', (req, res) => {
-    res.send('GPS Tracking Backend is running.');
-});
 
 // API endpoint for Leaflet tile configuration
 app.get('/api/map-config', (req, res) => {
