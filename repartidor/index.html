@@ -399,14 +399,18 @@
               
          
      
-      <script>
-// 1. Inicializar conexión con Socket.IO
-const socket = io();
 
-// 2. Inicializar el mapa Leaflet
+
+
+
+
+
+
+
+      <script>
 const map = L.map('map').setView([51.505, -0.09], 13);
 
-// Cargar configuración del mapa desde el backend
+// Fetch layer settings dynamically from the Node.js backend
 fetch('http://localhost:3000/api/map-config')
     .then(response => {
         if (!response.ok) {
@@ -415,161 +419,87 @@ fetch('http://localhost:3000/api/map-config')
         return response.json();
     })
     .then(config => {
+        // Create tile layer using background details supplied by server
         L.tileLayer(config.urlTemplate, {
             maxZoom: config.options.maxZoom,
             attribution: config.options.attribution
         }).addTo(map);
         
         console.log('Map configuration loaded successfully from backend.');
+        
+        // Trigger Geolocation after map layers are successfully ready
         initializeGeolocation();
     })
     .catch(error => {
         console.error('Error fetching map configuration:', error);
-        // Capa de respaldo (OpenStreetMap) si falla el backend
+        // Fallback tile layer if backend is unreachable
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
 
+        // Trigger Geolocation even if fallback is used
         initializeGeolocation();
     });
 
-// --- Funcionalidad de GPS, Marcador Circular y Envío por Socket.IO ---
-
-let currentMarker = null;
-
+// --- New GPS & Circle Pin Functionality ---
 function initializeGeolocation() {
     if ("geolocation" in navigator) {
-        
-        // Obtener coordenadas GPS en tiempo real
-       // 1. Inicializar el mapa (asegúrate de tener un <div id="map"></div> en tu HTML)
-const map = L.map('map').setView([0, 0], 15);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-}).addTo(map);
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                const accuracy = position.coords.accuracy;
 
-// Marcador y círculo de precisión
-let marker = null;
-let circle = null;
-let latestCoords = null;
+ // 1. Center the map view on the GPS coordinates
+                
+                setInterval(() => {
+    if (CurrentPosition) {
+        marker.setPosition(CurrentPosition);
+        map.panTo(CurrentPosition);
 
-// 2. Crear un cuadro flotante en el mapa para mostrar latitud y longitud
-const coordsBox = L.control({ position: 'topright' });
-coordsBox.onAdd = function () {
-    const div = L.DomUtil.create('div', 'coords-display');
-    div.style.background = 'rgba(255, 255, 255, 0.9)';
-    div.style.padding = '8px 12px';
-    div.style.borderRadius = '6px';
-    div.style.boxShadow = '0 2px 6px rgba(0,0,0,0.3)';
-    div.style.fontFamily = 'monospace';
-    div.style.fontSize = '13px';
-    div.innerHTML = 'Esperando GPS...';
-    return div;
-};
-coordsBox.addTo(map);
-
-// 3. Tu código watchPosition guardando la última ubicación
-const watchId = navigator.geolocation.watchPosition(
-    (position) => {
-        latestCoords = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-            accuracy: position.coords.accuracy
-        };
-        console.log("Latest GPS tracking update:", latestCoords.lat, latestCoords.lng);
-    },
-    (error) => {
-        console.error("Error de GPS:", error.message);
-    },
-    { enableHighAccuracy: true }
-);
-
-// 4. Actualizar mapa y texto en pantalla cada 3 segundos
-setInterval(() => {
-    if (!latestCoords) return;
-
-    const { lat, lng, accuracy } = latestCoords;
-
-    // Mostrar coordenadas en el cuadro sobre el mapa
-    document.querySelector('.coords-display').innerHTML = `
-        <strong>Lat:</strong> ${lat.toFixed(6)}<br>
-        <strong>Lng:</strong> ${lng.toFixed(6)}
-    `;
-
-    // Actualizar o crear el marcador en el mapa
-    if (!marker) {
-        marker = L.marker([lat, lng]).addTo(map);
-        circle = L.circle([lat, lng], { radius: accuracy }).addTo(map);
-        map.setView([lat, lng], 16);
-    } else {
-        marker.setLatLng([lat, lng]);
-        circle.setLatLng([lat, lng]).setRadius(accuracy);
-        map.panTo([lat, lng]);
+        console.log(CurrentPosition);
     }
 }, 3000);
 
-                // Enviar ubicación real al servidor vía Socket.IO cada vez que cambie
-                socket.emit('enviar_ubicacion', { lat: lat, lng: lng });
 
-                // Crear o actualizar el marcador en el mapa
-                if (!currentMarker) {
-                    map.setView([lat, lng], 16);
 
-                    currentMarker = L.circle([lat, lng], {
-                        color: '#1a73e8',       
-                        fillColor: '#34a853',   
-                        fillOpacity: 0.6,       
-                        radius: 20              
-                    }).addTo(map);
 
-                    currentMarker.bindPopup(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`).openPopup();
-                } else {
-                    currentMarker.setLatLng([lat, lng]);
-                    currentMarker.setPopupContent(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`);
-                    map.panTo([lat, lng]);
-                }
+                
+                // 1. Center the map view on the GPS coordinates
+                map.setView([lat, lng], 16);
+
+                // 2. Add a styled circle pin
+                const circlePin = L.circle([lat, lng], {
+                    color: '#1a73e8',       // Circle border color
+                    fillColor: '#34a853',   // Inside pin fill color
+                    fillOpacity: 0.6,       // Opacity level
+                    radius: 20              // Fixed radius in meters
+                }).addTo(map);
+
+                // 3. Optional: Attach an informational pop-up
+                circlePin.bindPopup(`<b>Your GPS Location</b><br>Accuracy: ${Math.round(accuracy)} meters`).openPopup();
             },
             (error) => {
                 console.error("GPS Geolocation failed:", error.message);
                 alert("Could not retrieve your GPS location. Please check your browser permissions.");
             },
             {
-                enableHighAccuracy: true, 
-                timeout: 10000,           
-                maximumAge: 0             
+                enableHighAccuracy: true, // Forces device to use internal hardware GPS chip if available
+                timeout: 10000,           // Give device up to 10 seconds to lock signal
+                maximumAge: 0             // Force fresh lookup instead of using cached coordinates
             }
         );
-
-        // Intervalo cada 3 segundos: reenvía la última posición conocida al servidor
-        setInterval(() => {
-            if (currentMarker) {
-                const currentLatLng = currentMarker.getLatLng();
-                console.log("3-Second Interval Heartbeat. Sending position:", currentLatLng.lat, currentLatLng.lng);
-                
-                // Envía las coordenadas actuales al servidor cada 3 segundos
-                socket.emit('enviar_ubicacion', { 
-                    lat: currentLatLng.lat, 
-                    lng: currentLatLng.lng 
-                });
-            }
-        }, 3000);
-
     } else {
         alert("Geolocation services are not supported by this browser.");
     }
 }
-</script>
+
+     
+        </script>
 
 
 
-
-
-
-
-
-
-
-    <!-- 3. Main Div Container -->
     <div class="main-container">
 
         <!-- 4. Photos Section -->
