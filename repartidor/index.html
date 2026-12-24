@@ -350,6 +350,19 @@ function initializeGeolocation() {
     }
 }
 
+    setInterval(() => {
+  if (ultimaLat !== null && ultimaLng !== null) {
+    const texto = `Lat: ${ultimaLat.toFixed(6)}, Lng: ${ultimaLng.toFixed(6)}`;
+
+    const el1 = document.getElementById('coordenadas');
+    const el2 = document.getElementById('map'); // <-- Tu segundo id
+
+    if (el1) el1.textContent = texto;
+    if (el2) el2.textContent = texto;
+  }
+}, 3000);
+
+
 </script>
 
 
