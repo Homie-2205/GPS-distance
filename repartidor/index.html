@@ -190,7 +190,6 @@
     
  <style>
 
-<style>
 
 
      /* Contenedor padre que une el mapa y las coordenadas */
@@ -290,6 +289,9 @@
    
 
 
+
+
+
 <script>
 
 const map = L.map('map').setView([51.505, -0.09], 13);
@@ -328,8 +330,10 @@ fetch('http://localhost:3000/api/map-config')
 
 // --- New GPS & Circle Pin Functionality ---
 
-// Keep track of the marker so we can move it instead of creating duplicates
+// Keep track of the marker and latest coordinates
 let currentMarker = null;
+let ultimaLat = null;
+let ultimaLng = null;
 
 function initializeGeolocation() {
     if ("geolocation" in navigator) {
@@ -340,6 +344,10 @@ function initializeGeolocation() {
                 const lat = position.coords.latitude;
                 const lng = position.coords.longitude;
                 const accuracy = position.coords.accuracy;
+
+                // Save latest coordinates for the 3-second display interval
+                ultimaLat = lat;
+                ultimaLng = lng;
 
                 console.log("Latest GPS tracking update:", lat, lng);
 
@@ -390,20 +398,22 @@ function initializeGeolocation() {
     }
 }
 
-    setInterval(() => {
-  if (ultimaLat !== null && ultimaLng !== null) {
-    const texto = `Lat: ${ultimaLat.toFixed(6)}, Lng: ${ultimaLng.toFixed(6)}`;
+// Update coordinates on screen every 3 seconds
+setInterval(() => {
+    if (ultimaLat !== null && ultimaLng !== null) {
+        const texto = `Lat: ${ultimaLat.toFixed(6)}, Lng: ${ultimaLng.toFixed(6)}`;
+        const el1 = document.getElementById('coordenadas');
 
-    const el1 = document.getElementById('coordenadas');
-    const el2 = document.getElementById('map'); // <-- Tu segundo id
-
-    if (el1) el1.textContent = texto;
-    if (el2) el2.textContent = texto;
-  }
+        if (el1) {
+            el1.textContent = texto;
+        }
+    }
 }, 3000);
 
-
 </script>
+
+
+
 
 
 
